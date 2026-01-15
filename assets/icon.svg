@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#15151f"/>
+      <stop offset="100%" style="stop-color:#0a0a0f"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00f5c4"/>
+      <stop offset="100%" style="stop-color:#00d4aa"/>
+    </linearGradient>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="256" height="256" rx="48" fill="url(#bg)"/>
+  
+  <!-- Shield outline -->
+  <path d="M128 36 L196 64 L196 128 C196 172 164 208 128 220 C92 208 60 172 60 128 L60 64 Z" 
+        fill="none" stroke="url(#accent)" stroke-width="8" stroke-linejoin="round"/>
+  
+  <!-- Clock circle -->
+  <circle cx="128" cy="124" r="44" fill="none" stroke="url(#accent)" stroke-width="6"/>
+  
+  <!-- Clock hands -->
+  <line x1="128" y1="124" x2="128" y2="92" stroke="url(#accent)" stroke-width="6" stroke-linecap="round"/>
+  <line x1="128" y1="124" x2="152" y2="124" stroke="url(#accent)" stroke-width="6" stroke-linecap="round"/>
+  
+  <!-- Center dot -->
+  <circle cx="128" cy="124" r="6" fill="url(#accent)"/>
+</svg>
