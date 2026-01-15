@@ -39,6 +39,7 @@
       ],
       "signAndEditExecutable": false
     },
+    "compression": "normal",
     "directories": {
       "output": "release"
     }
