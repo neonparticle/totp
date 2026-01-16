@@ -27,7 +27,7 @@
   "build": {
     "appId": "com.totp.authenticator",
     "productName": "TOTP Authenticator",
-    "icon": "assets/icon.png",
+    "icon": "assets/icon.ico",
     "win": {
       "target": [
         {
