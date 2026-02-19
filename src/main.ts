@@ -3,7 +3,7 @@ import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
 import Store from 'electron-store';
-import { authenticator } from 'otplib';
+import { authenticator, totp } from 'otplib';
 
 interface TOTPAccount {
   id: string;
@@ -14,8 +14,16 @@ interface TOTPAccount {
   createdAt: number;
 }
 
+interface WindowBounds {
+  width: number;
+  height: number;
+  x?: number;
+  y?: number;
+}
+
 interface StoreSchema {
   accounts: TOTPAccount[];
+  windowBounds?: WindowBounds;
 }
 
 const store = new Store<StoreSchema>({
@@ -28,14 +36,18 @@ const store = new Store<StoreSchema>({
 let mainWindow: BrowserWindow | null = null;
 
 function createWindow(): void {
+  const savedBounds = store.get('windowBounds');
+  
   mainWindow = new BrowserWindow({
-    width: 420,
-    height: 680,
+    width: savedBounds?.width || 440,
+    height: savedBounds?.height || 680,
+    x: savedBounds?.x,
+    y: savedBounds?.y,
     minWidth: 380,
     minHeight: 500,
     frame: false,
     transparent: false,
-    backgroundColor: '#0a0a0f',
+    backgroundColor: '#0a0709',
     titleBarStyle: 'hidden',
     titleBarOverlay: false,
     webPreferences: {
@@ -47,6 +59,16 @@ function createWindow(): void {
   });
 
   mainWindow.loadFile(path.join(__dirname, '../src/renderer/index.html'));
+
+  // Save window bounds on resize/move
+  const saveBounds = () => {
+    if (mainWindow && !mainWindow.isMaximized() && !mainWindow.isMinimized()) {
+      store.set('windowBounds', mainWindow.getBounds());
+    }
+  };
+
+  mainWindow.on('resized', saveBounds);
+  mainWindow.on('moved', saveBounds);
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -88,16 +110,65 @@ ipcMain.handle('update-account-password', (_event, id: string, password: string)
   return false;
 });
 
-ipcMain.handle('generate-totp', (_event, secret: string): string => {
+ipcMain.handle('reorder-accounts', (_event, orderedIds: string[]): boolean => {
+  const accounts = store.get('accounts');
+  const reordered: TOTPAccount[] = [];
+  
+  for (const id of orderedIds) {
+    const account = accounts.find(acc => acc.id === id);
+    if (account) {
+      reordered.push(account);
+    }
+  }
+  
+  // Add any accounts that weren't in the ordered list (shouldn't happen, but safety)
+  for (const account of accounts) {
+    if (!reordered.find(a => a.id === account.id)) {
+      reordered.push(account);
+    }
+  }
+  
+  store.set('accounts', reordered);
+  return true;
+});
+
+ipcMain.handle('generate-totp', (_event, secret: string): { current: string; next: string } => {
   try {
-    return authenticator.generate(secret);
-  } catch {
-    return '------';
+    const current = authenticator.generate(secret);
+    
+    // Generate next code by creating a TOTP for 30 seconds in the future
+    // We need to calculate what the code will be in the next time window
+    const step = 30;
+    const now = Math.floor(Date.now() / 1000);
+    const currentWindow = Math.floor(now / step);
+    const nextWindowStart = (currentWindow + 1) * step * 1000; // ms timestamp for start of next window
+    
+    // Create a custom totp instance for the next window
+    const nextTotp = totp.clone();
+    nextTotp.options = { epoch: nextWindowStart };
+    const next = nextTotp.generate(secret);
+    
+    return { current, next };
+  } catch (err: unknown) {
+    const errorMessage = err instanceof Error ? err.message : String(err);
+    console.error('TOTP generation error:', errorMessage);
+    // Return the current code at minimum if we can
+    try {
+      const current = authenticator.generate(secret);
+      return { current, next: current };
+    } catch {
+      return { current: '------', next: '------' };
+    }
   }
 });
 
-ipcMain.handle('get-time-remaining', (): number => {
-  return authenticator.timeRemaining();
+ipcMain.handle('get-time-remaining', (): { remaining: number; window: number } => {
+  const step = 30;
+  const now = Math.floor(Date.now() / 1000);
+  return {
+    remaining: step - (now % step),
+    window: Math.floor(now / step)
+  };
 });
 
 ipcMain.handle('parse-otpauth-uri', (_event, uri: string): { name: string; issuer: string; secret: string } | null => {
@@ -140,26 +211,53 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
     const dataParam = uri.replace('otpauth-migration://offline?data=', '');
     const decoded = Buffer.from(decodeURIComponent(dataParam), 'base64');
     
-    // Parse the protobuf manually (simplified parser for Google Authenticator format)
+    // Helper to read a varint from buffer
+    function readVarint(buf: Buffer, pos: number): { value: number; bytesRead: number } {
+      let value = 0;
+      let shift = 0;
+      let bytesRead = 0;
+      while (pos + bytesRead < buf.length) {
+        const byte = buf[pos + bytesRead];
+        bytesRead++;
+        value |= (byte & 0x7f) << shift;
+        if ((byte & 0x80) === 0) break;
+        shift += 7;
+      }
+      return { value, bytesRead };
+    }
+
+    // Helper to skip a field based on wire type
+    function skipField(buf: Buffer, pos: number, wireType: number): number {
+      if (wireType === 0) { // Varint
+        const { bytesRead } = readVarint(buf, pos);
+        return pos + bytesRead;
+      } else if (wireType === 1) { // 64-bit
+        return pos + 8;
+      } else if (wireType === 2) { // Length-delimited
+        const { value: length, bytesRead } = readVarint(buf, pos);
+        return pos + bytesRead + length;
+      } else if (wireType === 5) { // 32-bit
+        return pos + 4;
+      }
+      return pos + 1; // Unknown, skip 1 byte
+    }
+
+    // Parse the protobuf
     const accounts: { name: string; issuer: string; secret: string }[] = [];
     let offset = 0;
     
     while (offset < decoded.length) {
-      // Read field tag
-      const tag = decoded[offset];
-      offset++;
+      // Read field tag (varint containing field number and wire type)
+      const { value: tag, bytesRead: tagBytes } = readVarint(decoded, offset);
+      offset += tagBytes;
       
-      if (tag === 0x0a) { // Field 1 (otp_parameters), wire type 2 (length-delimited)
-        // Read length (varint)
-        let length = 0;
-        let shift = 0;
-        while (offset < decoded.length) {
-          const byte = decoded[offset];
-          offset++;
-          length |= (byte & 0x7f) << shift;
-          if ((byte & 0x80) === 0) break;
-          shift += 7;
-        }
+      const fieldNumber = tag >> 3;
+      const wireType = tag & 0x07;
+      
+      if (fieldNumber === 1 && wireType === 2) { // Field 1 (otp_parameters), length-delimited
+        // Read length
+        const { value: length, bytesRead: lenBytes } = readVarint(decoded, offset);
+        offset += lenBytes;
         
         // Parse the nested message
         const endOffset = offset + length;
@@ -168,41 +266,36 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
         let issuer = '';
         
         while (offset < endOffset) {
-          const innerTag = decoded[offset];
-          offset++;
+          const { value: innerTag, bytesRead: innerTagBytes } = readVarint(decoded, offset);
+          offset += innerTagBytes;
           
-          // Read length for length-delimited fields
-          let innerLength = 0;
-          let innerShift = 0;
-          while (offset < decoded.length) {
-            const byte = decoded[offset];
-            offset++;
-            innerLength |= (byte & 0x7f) << innerShift;
-            if ((byte & 0x80) === 0) break;
-            innerShift += 7;
-          }
+          const innerFieldNumber = innerTag >> 3;
+          const innerWireType = innerTag & 0x07;
           
-          if (innerTag === 0x0a) { // Field 1: secret (bytes)
-            const secretBytes = decoded.slice(offset, offset + innerLength);
-            secret = base32Encode(secretBytes);
-            offset += innerLength;
-          } else if (innerTag === 0x12) { // Field 2: name (string)
-            const nameStr = decoded.slice(offset, offset + innerLength).toString('utf-8');
-            // Name often contains "issuer:account" format
-            if (nameStr.includes(':')) {
-              const parts = nameStr.split(':');
-              if (!issuer) issuer = parts[0].trim();
-              name = parts.slice(1).join(':').trim();
-            } else {
-              name = nameStr;
+          if (innerWireType === 2) { // Length-delimited (string or bytes)
+            const { value: innerLength, bytesRead: innerLenBytes } = readVarint(decoded, offset);
+            offset += innerLenBytes;
+            
+            if (innerFieldNumber === 1) { // Field 1: secret (bytes)
+              const secretBytes = decoded.slice(offset, offset + innerLength);
+              secret = base32Encode(secretBytes);
+            } else if (innerFieldNumber === 2) { // Field 2: name (string)
+              const nameStr = decoded.slice(offset, offset + innerLength).toString('utf-8');
+              // Name often contains "issuer:account" format
+              if (nameStr.includes(':')) {
+                const parts = nameStr.split(':');
+                if (!issuer) issuer = parts[0].trim();
+                name = parts.slice(1).join(':').trim();
+              } else {
+                name = nameStr;
+              }
+            } else if (innerFieldNumber === 3) { // Field 3: issuer (string)
+              issuer = decoded.slice(offset, offset + innerLength).toString('utf-8');
             }
             offset += innerLength;
-          } else if (innerTag === 0x1a) { // Field 3: issuer (string)
-            issuer = decoded.slice(offset, offset + innerLength).toString('utf-8');
-            offset += innerLength;
           } else {
-            // Skip unknown fields
-            offset += innerLength;
+            // Skip non-length-delimited fields (varints for algorithm, digits, type, counter)
+            offset = skipField(decoded, offset, innerWireType);
           }
         }
         
@@ -214,24 +307,8 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
           });
         }
       } else {
-        // Skip other fields - read varint length and skip
-        let length = 0;
-        let shift = 0;
-        if ((tag & 0x07) === 2) { // Length-delimited
-          while (offset < decoded.length) {
-            const byte = decoded[offset];
-            offset++;
-            length |= (byte & 0x7f) << shift;
-            if ((byte & 0x80) === 0) break;
-            shift += 7;
-          }
-          offset += length;
-        } else if ((tag & 0x07) === 0) { // Varint
-          while (offset < decoded.length && (decoded[offset] & 0x80) !== 0) {
-            offset++;
-          }
-          offset++;
-        }
+        // Skip other top-level fields
+        offset = skipField(decoded, offset, wireType);
       }
     }
     

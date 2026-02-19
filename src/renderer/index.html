@@ -10,21 +10,21 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {
-      --bg-primary: #0a0a0f;
-      --bg-secondary: #12121a;
-      --bg-tertiary: #1a1a25;
-      --bg-card: linear-gradient(145deg, #15151f 0%, #0d0d14 100%);
-      --accent-primary: #00d4aa;
-      --accent-secondary: #00f5c4;
-      --accent-glow: rgba(0, 212, 170, 0.3);
-      --accent-warning: #ff6b6b;
+      --bg-primary: #0a0709;
+      --bg-secondary: #140f12;
+      --bg-tertiary: #1e1619;
+      --bg-card: linear-gradient(145deg, #1a1316 0%, #0d090b 100%);
+      --accent-primary: #f97068;
+      --accent-secondary: #ff8a82;
+      --accent-glow: rgba(249, 112, 104, 0.3);
+      --accent-warning: #fbbf24;
       --text-primary: #ffffff;
-      --text-secondary: #8b8b9e;
-      --text-muted: #5a5a6e;
+      --text-secondary: #9e8b8f;
+      --text-muted: #6e5a5e;
       --border-subtle: rgba(255, 255, 255, 0.06);
-      --border-accent: rgba(0, 212, 170, 0.3);
+      --border-accent: rgba(249, 112, 104, 0.3);
       --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
-      --shadow-glow: 0 0 40px rgba(0, 212, 170, 0.15);
+      --shadow-glow: 0 0 40px rgba(249, 112, 104, 0.15);
     }
 
     * {
@@ -121,7 +121,7 @@
       display: flex;
       flex-direction: column;
       background: 
-        radial-gradient(ellipse at top, rgba(0, 212, 170, 0.03) 0%, transparent 50%),
+        radial-gradient(ellipse at top, rgba(249, 112, 104, 0.03) 0%, transparent 50%),
         var(--bg-primary);
     }
 
@@ -140,7 +140,7 @@
     .header h1 {
       font-size: 20px;
       font-weight: 700;
-      background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-primary) 100%);
+      background: linear-gradient(135deg, #ffb4b0 0%, var(--accent-primary) 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -288,13 +288,64 @@
       margin-bottom: 6px;
       border: 1px solid var(--border-subtle);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-      transition: all 0.2s ease;
+      transition: all 0.2s ease, transform 0.15s ease;
       position: relative;
     }
 
     .account-card:hover {
       border-color: var(--border-accent);
-      background: linear-gradient(145deg, #18182a 0%, #0f0f18 100%);
+      background: linear-gradient(145deg, #1f181a 0%, #120d0f 100%);
+    }
+
+    .account-card.dragging {
+      opacity: 0.5;
+      transform: scale(0.98);
+    }
+
+    .account-card.drag-over {
+      border-color: var(--accent-primary);
+      transform: translateY(2px);
+    }
+
+    /* Drag Handle */
+    .drag-handle {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 40px;
+      height: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .account-card:hover .drag-handle {
+      opacity: 1;
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+    }
+
+    .drag-handle-dots {
+      display: flex;
+      gap: 3px;
+    }
+
+    .drag-handle-dots span {
+      width: 4px;
+      height: 4px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      transition: background 0.2s ease;
+    }
+
+    .drag-handle:hover .drag-handle-dots span {
+      background: var(--accent-primary);
     }
 
     .account-header {
@@ -318,7 +369,7 @@
       text-transform: uppercase;
       letter-spacing: 0.5px;
       color: var(--accent-primary);
-      background: rgba(0, 212, 170, 0.1);
+      background: rgba(249, 112, 104, 0.1);
       padding: 2px 6px;
       border-radius: 4px;
       flex-shrink: 0;
@@ -420,7 +471,7 @@
     .account-copy-btn:hover {
       border-color: var(--accent-primary);
       color: var(--accent-primary);
-      background: rgba(0, 212, 170, 0.1);
+      background: rgba(249, 112, 104, 0.1);
     }
 
     .account-copy-btn:active {
@@ -433,7 +484,7 @@
     }
 
     .account-copy-btn.has-password:hover {
-      background: rgba(0, 212, 170, 0.15);
+      background: rgba(249, 112, 104, 0.15);
     }
 
     .copy-indicator {
@@ -599,7 +650,7 @@
     .qr-btn:hover {
       border-color: var(--accent-primary);
       color: var(--accent-primary);
-      background: rgba(0, 212, 170, 0.05);
+      background: rgba(249, 112, 104, 0.05);
     }
 
     .import-buttons {
@@ -890,6 +941,55 @@
     .account-code.refreshing {
       animation: codeRefresh 0.3s ease;
     }
+
+    /* Low time warning styles */
+    .timer-container.low-time {
+      border-color: var(--accent-warning);
+      background: rgba(251, 191, 36, 0.1);
+    }
+
+    .timer-container.low-time .timer-ring .progress {
+      stroke: var(--accent-warning);
+      filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.5));
+    }
+
+    .timer-container.low-time .timer-text {
+      color: var(--accent-warning);
+    }
+
+    .account-code.low-time {
+      opacity: 0.5;
+    }
+
+    .account-next-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 2px;
+      color: var(--accent-primary);
+      cursor: pointer;
+      padding: 4px 8px;
+      background: rgba(249, 112, 104, 0.1);
+      border-radius: 6px;
+      transition: all 0.2s ease;
+      display: none;
+    }
+
+    .account-next-code:hover {
+      background: rgba(249, 112, 104, 0.2);
+    }
+
+    .account-next-code.show {
+      display: inline-block;
+    }
+
+    .next-label {
+      font-size: 9px;
+      color: var(--text-muted);
+      margin-right: 4px;
+      font-family: 'Outfit', sans-serif;
+      letter-spacing: 0;
+    }
   </style>
 </head>
 <body>
@@ -1046,7 +1146,8 @@
   <script>
     // State
     let accounts = [];
-    let codes = {};
+    let codes = {};  // { accountId: { current: string, next: string } }
+    const LOW_TIME_THRESHOLD = 7;  // Show warning when <= 7 seconds remaining
 
     // Initialize
     async function init() {
@@ -1064,10 +1165,28 @@
     }
 
     let lastRemaining = -1;
+    let lastWindow = -1;
+    let lastTickTime = 0;
     const TIMER_CIRCUMFERENCE = 69.1; // 2 * PI * 11
+    const SLEEP_GAP_MS = 3000;
     
     async function updateTimer() {
-      const remaining = await window.electronAPI.getTimeRemaining();
+      const now = Date.now();
+      const tickGap = lastTickTime > 0 ? now - lastTickTime : 0;
+      lastTickTime = now;
+
+      const { remaining, window: currentWindow } = await window.electronAPI.getTimeRemaining();
+      
+      // Detect sleep/wake: if tick gap is much larger than 1s, or TOTP window changed
+      const sleptAndWoke = tickGap > SLEEP_GAP_MS;
+      const windowChanged = lastWindow !== -1 && currentWindow !== lastWindow;
+
+      if (sleptAndWoke || windowChanged) {
+        await updateCodes();
+        updateCodesInPlace();
+      }
+
+      lastWindow = currentWindow;
       
       // Only update DOM if value changed
       if (remaining !== lastRemaining) {
@@ -1077,11 +1196,18 @@
         document.getElementById('timerText').textContent = remaining;
         document.getElementById('timerLabel').textContent = `${remaining}s`;
         
-        // Refresh codes when timer resets (only once at 30)
-        if (remaining === 30 && lastRemaining !== 30) {
-          await updateCodes();
-          updateCodesInPlace();
-        }
+        // Update low-time warning state
+        const timerContainer = document.querySelector('.timer-container');
+        const isLowTime = remaining <= LOW_TIME_THRESHOLD;
+        timerContainer.classList.toggle('low-time', isLowTime);
+        
+        // Update all account cards' low-time state and show/hide next codes
+        document.querySelectorAll('.account-card').forEach(card => {
+          const codeEl = card.querySelector('.account-code');
+          const nextCodeEl = card.querySelector('.account-next-code');
+          if (codeEl) codeEl.classList.toggle('low-time', isLowTime);
+          if (nextCodeEl) nextCodeEl.classList.toggle('show', isLowTime);
+        });
         
         lastRemaining = remaining;
       }
@@ -1090,22 +1216,53 @@
     // Update TOTP codes
     async function updateCodes() {
       for (const account of accounts) {
-        codes[account.id] = await window.electronAPI.generateTOTP(account.secret);
+        try {
+          const result = await window.electronAPI.generateTOTP(account.secret);
+          // Handle both old format (string) and new format ({ current, next })
+          if (typeof result === 'string') {
+            codes[account.id] = { current: result, next: result };
+          } else if (result && result.current) {
+            codes[account.id] = result;
+          } else {
+            codes[account.id] = { current: '------', next: '------' };
+          }
+        } catch (err) {
+          console.error('Failed to generate TOTP for', account.id, err);
+          codes[account.id] = { current: '------', next: '------' };
+        }
       }
+    }
+
+    // Format code with space in middle
+    function formatCode(code) {
+      if (!code || code === '------') return '------';
+      return code.slice(0, 3) + ' ' + code.slice(3);
     }
 
     // Update only the code text elements without re-rendering
     function updateCodesInPlace() {
       for (const account of accounts) {
-        const code = codes[account.id] || '------';
-        const formattedCode = code.slice(0, 3) + ' ' + code.slice(3);
-        const codeElement = document.querySelector(`.account-card[data-id="${account.id}"] .account-code`);
+        const codeData = codes[account.id] || { current: '------', next: '------' };
+        const formattedCode = formatCode(codeData.current);
+        const formattedNext = formatCode(codeData.next);
+        
+        const card = document.querySelector(`.account-card[data-id="${account.id}"]`);
+        if (!card) continue;
+        
+        const codeElement = card.querySelector('.account-code');
+        const nextCodeElement = card.querySelector('.account-next-code');
+        
         if (codeElement && codeElement.textContent !== formattedCode) {
           // Add refresh animation
           codeElement.classList.add('refreshing');
           codeElement.textContent = formattedCode;
           // Remove animation class after it completes
           setTimeout(() => codeElement.classList.remove('refreshing'), 300);
+        }
+        
+        if (nextCodeElement) {
+          const nextText = nextCodeElement.querySelector('.next-code-value');
+          if (nextText) nextText.textContent = formattedNext;
         }
       }
     }
@@ -1130,11 +1287,18 @@
       }
 
       container.innerHTML = accounts.map((account, index) => {
-        const code = codes[account.id] || '------';
-        const formattedCode = code.slice(0, 3) + ' ' + code.slice(3);
+        const codeData = codes[account.id] || { current: '------', next: '------' };
+        const formattedCode = formatCode(codeData.current);
+        const formattedNext = formatCode(codeData.next);
         const hasPassword = !!account.password;
+        const isLowTime = lastRemaining !== -1 && lastRemaining <= LOW_TIME_THRESHOLD;
         return `
-          <div class="account-card new-card" data-id="${account.id}" style="animation-delay: ${index * 0.03}s">
+          <div class="account-card new-card" data-id="${account.id}" draggable="true" style="animation-delay: ${index * 0.03}s">
+            <div class="drag-handle">
+              <div class="drag-handle-dots">
+                <span></span><span></span><span></span>
+              </div>
+            </div>
             <span class="copy-indicator" id="copy-${account.id}">Copied!</span>
             <div class="account-header">
               <div class="account-info">
@@ -1156,7 +1320,10 @@
               </div>
             </div>
             <div class="account-code-row">
-              <div class="account-code" onclick="copyCode('${account.id}', this)">${formattedCode}</div>
+              <div class="account-code${isLowTime ? ' low-time' : ''}" onclick="copyCode('${account.id}', this)">${formattedCode}</div>
+              <span class="account-next-code${isLowTime ? ' show' : ''}" onclick="copyNextCode('${account.id}', this)" title="Next code (use this one!)">
+                <span class="next-label">NEXT:</span><span class="next-code-value">${formattedNext}</span>
+              </span>
               <div class="account-copy-buttons">
                 <button class="account-copy-btn" onclick="copyName('${account.id}')" title="Copy email">
                   <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -1178,25 +1345,112 @@
         `;
       }).join('');
       
-      // Remove animation class after animations complete to prevent re-animation
+      // Remove animation class after animations complete and set up drag listeners
       setTimeout(() => {
         document.querySelectorAll('.account-card.new-card').forEach(card => {
           card.classList.remove('new-card');
         });
+        setupDragListeners();
       }, 400);
+    }
+
+    // Drag and drop reordering
+    let draggedCard = null;
+
+    function setupDragListeners() {
+      const cards = document.querySelectorAll('.account-card');
+      
+      cards.forEach(card => {
+        card.addEventListener('dragstart', handleDragStart);
+        card.addEventListener('dragend', handleDragEnd);
+        card.addEventListener('dragover', handleDragOver);
+        card.addEventListener('dragenter', handleDragEnter);
+        card.addEventListener('dragleave', handleDragLeave);
+        card.addEventListener('drop', handleDrop);
+      });
+    }
+
+    function handleDragStart(e) {
+      draggedCard = this;
+      this.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', this.dataset.id);
+    }
+
+    function handleDragEnd(e) {
+      this.classList.remove('dragging');
+      document.querySelectorAll('.account-card').forEach(card => {
+        card.classList.remove('drag-over');
+      });
+      draggedCard = null;
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+    }
+
+    function handleDragEnter(e) {
+      e.preventDefault();
+      if (this !== draggedCard) {
+        this.classList.add('drag-over');
+      }
+    }
+
+    function handleDragLeave(e) {
+      this.classList.remove('drag-over');
+    }
+
+    async function handleDrop(e) {
+      e.preventDefault();
+      this.classList.remove('drag-over');
+      
+      if (this === draggedCard) return;
+      
+      const draggedId = e.dataTransfer.getData('text/plain');
+      const targetId = this.dataset.id;
+      
+      const draggedIndex = accounts.findIndex(a => a.id === draggedId);
+      const targetIndex = accounts.findIndex(a => a.id === targetId);
+      
+      if (draggedIndex === -1 || targetIndex === -1) return;
+      
+      // Reorder accounts array
+      const [removed] = accounts.splice(draggedIndex, 1);
+      accounts.splice(targetIndex, 0, removed);
+      
+      // Save new order to store
+      await window.electronAPI.reorderAccounts(accounts.map(a => a.id));
+      
+      // Re-render
+      renderAccounts();
     }
 
     // Copy code to clipboard
     function copyCode(id, element) {
-      const code = codes[id];
-      if (code) {
-        navigator.clipboard.writeText(code);
+      const codeData = codes[id];
+      if (codeData && codeData.current) {
+        navigator.clipboard.writeText(codeData.current);
         element.classList.add('copied');
         document.getElementById(`copy-${id}`).classList.add('show');
         showToast('Code copied!');
         
         setTimeout(() => {
           element.classList.remove('copied');
+          document.getElementById(`copy-${id}`).classList.remove('show');
+        }, 1500);
+      }
+    }
+
+    // Copy next code to clipboard (for when time is running low)
+    function copyNextCode(id, element) {
+      const codeData = codes[id];
+      if (codeData && codeData.next) {
+        navigator.clipboard.writeText(codeData.next);
+        document.getElementById(`copy-${id}`).classList.add('show');
+        showToast('Next code copied!');
+        
+        setTimeout(() => {
           document.getElementById(`copy-${id}`).classList.remove('show');
         }, 1500);
       }
