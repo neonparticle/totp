@@ -21,6 +21,7 @@ interface ElectronAPI {
   parseGoogleMigration: (uri: string) => Promise<{ name: string; issuer: string; secret: string }[] | null>;
   importAccountsBatch: (accounts: { name: string; issuer: string; secret: string }[]) => Promise<TOTPAccount[]>;
   selectQRImage: () => Promise<string | null>;
+  readQRFromClipboard: () => Promise<{ name: string; issuer: string; secret: string } | null>;
   windowMinimize: () => void;
   windowMaximize: () => void;
   windowClose: () => void;
@@ -38,6 +39,7 @@ const api: ElectronAPI = {
   parseGoogleMigration: (uri) => ipcRenderer.invoke('parse-google-migration', uri),
   importAccountsBatch: (accounts) => ipcRenderer.invoke('import-accounts-batch', accounts),
   selectQRImage: () => ipcRenderer.invoke('select-qr-image'),
+  readQRFromClipboard: () => ipcRenderer.invoke('read-qr-from-clipboard'),
   windowMinimize: () => ipcRenderer.send('window-minimize'),
   windowMaximize: () => ipcRenderer.send('window-maximize'),
   windowClose: () => ipcRenderer.send('window-close')

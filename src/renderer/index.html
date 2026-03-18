@@ -1054,6 +1054,13 @@
         </div>
         <div class="form-divider">or import</div>
         <div class="import-buttons">
+          <button class="qr-btn" id="btnClipboardQR" onclick="importFromClipboard()">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
+            </svg>
+            QR Code from Clipboard
+          </button>
           <button class="qr-btn google-import" onclick="showGoogleImportModal()">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
@@ -1587,8 +1594,39 @@
       }
     }
 
+    // QR from Clipboard
+    async function importFromClipboard() {
+      const btn = document.getElementById('btnClipboardQR');
+      const origText = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path></svg> Reading...`;
+
+      try {
+        const result = await window.electronAPI.readQRFromClipboard();
+        if (result) {
+          document.getElementById('inputIssuer').value = result.issuer || '';
+          document.getElementById('inputName').value = result.name || '';
+          document.getElementById('inputSecret').value = result.secret || '';
+          showToast('QR code imported from clipboard!');
+        } else {
+          showToast('No QR code found in clipboard');
+        }
+      } catch (error) {
+        showToast('Failed to read QR code from clipboard');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origText;
+      }
+    }
+
     // Google Authenticator Import
     let pendingImportAccounts = [];
+    let migrationParseTimer = null;
+
+    document.getElementById('inputMigration').addEventListener('input', () => {
+      if (migrationParseTimer) clearTimeout(migrationParseTimer);
+      migrationParseTimer = setTimeout(parseMigrationInput, 300);
+    });
 
     function showGoogleImportModal() {
       hideModal();
@@ -1597,9 +1635,6 @@
       document.getElementById('importPreview').style.display = 'none';
       document.getElementById('btnImport').disabled = true;
       pendingImportAccounts = [];
-      
-      // Add input listener for live parsing
-      document.getElementById('inputMigration').addEventListener('input', parseMigrationInput);
     }
 
     function hideGoogleModal(event) {

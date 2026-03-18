@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, nativeTheme } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, nativeTheme, clipboard } from 'electron';
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
@@ -200,6 +200,37 @@ ipcMain.handle('select-qr-image', async (): Promise<string | null> => {
   return result.filePaths[0];
 });
 
+ipcMain.handle('read-qr-from-clipboard', async (): Promise<{ name: string; issuer: string; secret: string } | null> => {
+  try {
+    const image = clipboard.readImage();
+    if (image.isEmpty()) {
+      return null;
+    }
+
+    const pngBuffer = image.toPNG();
+    const { default: qrcodeParser } = await import('qrcode-parser');
+    const result: any = await (qrcodeParser as any)(pngBuffer);
+    const uri: string | undefined = typeof result === 'string' ? result : result?.data;
+
+    if (!uri || !uri.startsWith('otpauth://')) {
+      return null;
+    }
+
+    const url = new URL(uri);
+    if (url.protocol !== 'otpauth:') return null;
+
+    const secret = url.searchParams.get('secret') || '';
+    const issuer = url.searchParams.get('issuer') || '';
+    const pathParts = decodeURIComponent(url.pathname).split(':');
+    const name = pathParts.length > 1 ? pathParts[1] : pathParts[0].replace(/^\/+/, '');
+
+    return { name, issuer: issuer || pathParts[0].replace(/^\/+/, ''), secret };
+  } catch (error) {
+    console.error('Failed to read QR from clipboard:', error);
+    return null;
+  }
+});
+
 // Google Authenticator Migration Parser
 // The otpauth-migration:// URI contains protobuf-encoded data
 ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; issuer: string; secret: string }[] | null => {
@@ -211,7 +242,6 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
     const dataParam = uri.replace('otpauth-migration://offline?data=', '');
     const decoded = Buffer.from(decodeURIComponent(dataParam), 'base64');
     
-    // Helper to read a varint from buffer
     function readVarint(buf: Buffer, pos: number): { value: number; bytesRead: number } {
       let value = 0;
       let shift = 0;
@@ -222,7 +252,9 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
         value |= (byte & 0x7f) << shift;
         if ((byte & 0x80) === 0) break;
         shift += 7;
+        if (shift > 35) break; // guard against malformed varints
       }
+      if (bytesRead === 0) bytesRead = 1; // never return 0 to prevent infinite loops
       return { value, bytesRead };
     }
 
@@ -247,41 +279,39 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
     let offset = 0;
     
     while (offset < decoded.length) {
-      // Read field tag (varint containing field number and wire type)
+      const prevOffset = offset;
       const { value: tag, bytesRead: tagBytes } = readVarint(decoded, offset);
       offset += tagBytes;
       
       const fieldNumber = tag >> 3;
       const wireType = tag & 0x07;
       
-      if (fieldNumber === 1 && wireType === 2) { // Field 1 (otp_parameters), length-delimited
-        // Read length
+      if (fieldNumber === 1 && wireType === 2) {
         const { value: length, bytesRead: lenBytes } = readVarint(decoded, offset);
         offset += lenBytes;
         
-        // Parse the nested message
-        const endOffset = offset + length;
+        const endOffset = Math.min(offset + length, decoded.length);
         let secret = '';
         let name = '';
         let issuer = '';
         
         while (offset < endOffset) {
+          const innerPrev = offset;
           const { value: innerTag, bytesRead: innerTagBytes } = readVarint(decoded, offset);
           offset += innerTagBytes;
           
           const innerFieldNumber = innerTag >> 3;
           const innerWireType = innerTag & 0x07;
           
-          if (innerWireType === 2) { // Length-delimited (string or bytes)
+          if (innerWireType === 2) {
             const { value: innerLength, bytesRead: innerLenBytes } = readVarint(decoded, offset);
             offset += innerLenBytes;
             
-            if (innerFieldNumber === 1) { // Field 1: secret (bytes)
+            if (innerFieldNumber === 1) {
               const secretBytes = decoded.slice(offset, offset + innerLength);
               secret = base32Encode(secretBytes);
-            } else if (innerFieldNumber === 2) { // Field 2: name (string)
+            } else if (innerFieldNumber === 2) {
               const nameStr = decoded.slice(offset, offset + innerLength).toString('utf-8');
-              // Name often contains "issuer:account" format
               if (nameStr.includes(':')) {
                 const parts = nameStr.split(':');
                 if (!issuer) issuer = parts[0].trim();
@@ -289,14 +319,14 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
               } else {
                 name = nameStr;
               }
-            } else if (innerFieldNumber === 3) { // Field 3: issuer (string)
+            } else if (innerFieldNumber === 3) {
               issuer = decoded.slice(offset, offset + innerLength).toString('utf-8');
             }
             offset += innerLength;
           } else {
-            // Skip non-length-delimited fields (varints for algorithm, digits, type, counter)
             offset = skipField(decoded, offset, innerWireType);
           }
+          if (offset <= innerPrev) break; // no progress — bail out
         }
         
         if (secret && (name || issuer)) {
@@ -307,9 +337,9 @@ ipcMain.handle('parse-google-migration', (_event, uri: string): { name: string; 
           });
         }
       } else {
-        // Skip other top-level fields
         offset = skipField(decoded, offset, wireType);
       }
+      if (offset <= prevOffset) break; // no progress — bail out
     }
     
     return accounts.length > 0 ? accounts : null;
