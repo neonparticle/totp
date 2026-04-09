@@ -207,10 +207,12 @@ ipcMain.handle('read-qr-from-clipboard', async (): Promise<{ name: string; issue
       return null;
     }
 
-    const pngBuffer = image.toPNG();
-    const { default: qrcodeParser } = await import('qrcode-parser');
-    const result: any = await (qrcodeParser as any)(pngBuffer);
-    const uri: string | undefined = typeof result === 'string' ? result : result?.data;
+    const jsQR = require('jsqr') as typeof import('jsqr')['default'];
+    const { width, height } = image.getSize();
+    const bitmap = image.toBitmap();
+    const imageData = new Uint8ClampedArray(bitmap);
+    const qrResult = jsQR(imageData, width, height);
+    const uri: string | undefined = qrResult?.data;
 
     if (!uri || !uri.startsWith('otpauth://')) {
       return null;

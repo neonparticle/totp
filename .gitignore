@@ -7,6 +7,8 @@ release/
 
 # Generated icons (keep SVG source)
 assets/*.png
+assets/*.ico
+assets/*.icns
 
 # Electron builder cache
 .electron-builder-cache/
