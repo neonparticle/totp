@@ -1,6 +1,6 @@
 {
   "name": "totp-authenticator",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A beautiful desktop TOTP authenticator app",
   "main": "dist/main.js",
   "scripts": {
@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "electron-store": "^8.1.0",
+    "electron-updater": "^6.8.11",
     "otplib": "^12.0.1",
     "qrcode-parser": "^2.1.3"
   },
@@ -33,6 +34,12 @@
     "icon": "assets/icon.png",
     "win": {
       "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
         {
           "target": "portable",
           "arch": [
@@ -52,11 +59,23 @@
           ]
         }
       ],
-      "category": "public.app-category.utilities"
+      "category": "public.app-category.utilities",
+      "artifactName": "TOTP-Authenticator-${version}-${arch}.${ext}"
     },
     "compression": "normal",
     "directories": {
       "output": "release"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "neonparticle",
+      "repo": "totp"
+    },
+    "nsis": {
+      "artifactName": "TOTP-Authenticator-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TOTP-Authenticator-Portable-${version}.${ext}"
     }
   }
 }

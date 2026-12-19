@@ -1,29 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#140f12"/>
-      <stop offset="100%" style="stop-color:#0a0709"/>
-    </linearGradient>
-    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#f97068"/>
-      <stop offset="100%" style="stop-color:#e85a52"/>
+    <radialGradient id="coal" cx="50%" cy="100%" r="80%">
+      <stop offset="0%" stop-color="#e88c30" stop-opacity="0.55"/>
+      <stop offset="40%" stop-color="#c45428" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#070504" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ember" gradientUnits="userSpaceOnUse" x1="0" y1="200" x2="0" y2="830">
+      <stop offset="0%" stop-color="#e8aa00"/>
+      <stop offset="55%" stop-color="#c45428"/>
+      <stop offset="100%" stop-color="#6e2a1c"/>
     </linearGradient>
   </defs>
-  
-  <!-- Background -->
-  <rect width="256" height="256" rx="48" fill="url(#bg)"/>
-  
-  <!-- Shield outline -->
-  <path d="M128 36 L196 64 L196 128 C196 172 164 208 128 220 C92 208 60 172 60 128 L60 64 Z" 
-        fill="none" stroke="url(#accent)" stroke-width="8" stroke-linejoin="round"/>
-  
-  <!-- Clock circle -->
-  <circle cx="128" cy="124" r="44" fill="none" stroke="url(#accent)" stroke-width="6"/>
-  
-  <!-- Clock hands -->
-  <line x1="128" y1="124" x2="128" y2="92" stroke="url(#accent)" stroke-width="6" stroke-linecap="round"/>
-  <line x1="128" y1="124" x2="152" y2="124" stroke="url(#accent)" stroke-width="6" stroke-linecap="round"/>
-  
-  <!-- Center dot -->
-  <circle cx="128" cy="124" r="6" fill="url(#accent)"/>
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="#120c0a"/>
+  <rect x="32" y="32" width="960" height="960" rx="200" fill="url(#coal)"/>
+  <rect x="44" y="44" width="936" height="936" rx="190" fill="none" stroke="#3c2e26" stroke-width="16"/>
+  <g fill="none" stroke="url(#ember)" stroke-width="52" stroke-linejoin="miter">
+    <path d="M512 206 L764 300 V508 C764 664 660 772 512 826 C364 772 260 664 260 508 V300 Z"/>
+    <path d="M512 366 V520 L616 586" stroke-width="60" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>

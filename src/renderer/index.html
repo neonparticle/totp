@@ -3,1152 +3,231 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; style-src-elem 'self' 'unsafe-inline' https://fonts.googleapis.com;">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'">
   <title>TOTP Authenticator</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg-primary: #0a0709;
-      --bg-secondary: #140f12;
-      --bg-tertiary: #1e1619;
-      --bg-card: linear-gradient(145deg, #1a1316 0%, #0d090b 100%);
-      --accent-primary: #f97068;
-      --accent-secondary: #ff8a82;
-      --accent-glow: rgba(249, 112, 104, 0.3);
-      --accent-warning: #fbbf24;
-      --text-primary: #ffffff;
-      --text-secondary: #9e8b8f;
-      --text-muted: #6e5a5e;
-      --border-subtle: rgba(255, 255, 255, 0.06);
-      --border-accent: rgba(249, 112, 104, 0.3);
-      --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.4);
-      --shadow-glow: 0 0 40px rgba(249, 112, 104, 0.15);
-    }
-
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: var(--bg-primary);
-      color: var(--text-primary);
-      overflow: hidden;
-      user-select: none;
-    }
-
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: transparent;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: var(--text-muted);
-      border-radius: 3px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: var(--text-secondary);
-    }
-
-    /* Title Bar */
-    .titlebar {
-      -webkit-app-region: drag;
-      height: 38px;
-      background: linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 12px;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .titlebar-title {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--text-secondary);
-    }
-
-    .titlebar-icon {
-      width: 18px;
-      height: 18px;
-      background: var(--accent-primary);
-      border-radius: 4px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--bg-primary);
-    }
-
-    .titlebar-controls {
-      -webkit-app-region: no-drag;
-      display: flex;
-      gap: 8px;
-    }
-
-    .titlebar-btn {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      border: none;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      opacity: 0.7;
-    }
-
-    .titlebar-btn:hover {
-      opacity: 1;
-      transform: scale(1.1);
-    }
-
-    .btn-minimize { background: #ffbd2e; }
-    .btn-maximize { background: #28c940; }
-    .btn-close { background: #ff5f57; }
-
-    /* Main Container */
-    .container {
-      height: calc(100vh - 38px);
-      display: flex;
-      flex-direction: column;
-      background: 
-        radial-gradient(ellipse at top, rgba(249, 112, 104, 0.03) 0%, transparent 50%),
-        var(--bg-primary);
-    }
-
-    /* Header */
-    .header {
-      padding: 12px 16px 10px;
-    }
-
-    .header-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 10px;
-    }
-
-    .header h1 {
-      font-size: 20px;
-      font-weight: 700;
-      background: linear-gradient(135deg, #ffb4b0 0%, var(--accent-primary) 100%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      background-clip: text;
-    }
-
-    .add-btn {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      border: none;
-      background: var(--accent-primary);
-      color: var(--bg-primary);
-      font-size: 20px;
-      font-weight: 300;
-      cursor: pointer;
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 2px 12px var(--accent-glow);
-    }
-
-    .add-btn:hover {
-      transform: scale(1.05) rotate(90deg);
-      box-shadow: var(--shadow-glow);
-    }
-
-    /* Timer Bar */
-    .timer-container {
-      background: var(--bg-secondary);
-      border-radius: 8px;
-      padding: 8px 12px;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      border: 1px solid var(--border-subtle);
-    }
-
-    .timer-ring {
-      width: 28px;
-      height: 28px;
-      position: relative;
-    }
-
-    .timer-ring svg {
-      transform: rotate(-90deg);
-    }
-
-    .timer-ring circle {
-      fill: none;
-      stroke-width: 2.5;
-    }
-
-    .timer-ring .bg {
-      stroke: var(--bg-tertiary);
-    }
-
-    .timer-ring .progress {
-      stroke: var(--accent-primary);
-      stroke-linecap: round;
-      transition: stroke-dashoffset 0.3s ease;
-      filter: drop-shadow(0 0 4px var(--accent-glow));
-    }
-
-    .timer-text {
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 9px;
-      font-weight: 600;
-      color: var(--accent-primary);
-    }
-
-    .timer-label {
-      flex: 1;
-    }
-
-    .timer-label-title {
-      font-size: 10px;
-      color: var(--text-muted);
-      margin-bottom: 1px;
-    }
-
-    .timer-label-value {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-primary);
-    }
-
-    /* Accounts List */
-    .accounts-container {
-      flex: 1;
-      overflow-y: auto;
-      padding: 6px 12px 12px;
-    }
-
-    .accounts-empty {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      height: 100%;
-      text-align: center;
-      padding: 30px;
-    }
-
-    .empty-icon {
-      width: 60px;
-      height: 60px;
-      background: var(--bg-secondary);
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 14px;
-      border: 1px solid var(--border-subtle);
-    }
-
-    .empty-icon svg {
-      width: 28px;
-      height: 28px;
-      stroke: var(--text-muted);
-    }
-
-    .empty-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: var(--text-secondary);
-      margin-bottom: 6px;
-    }
-
-    .empty-subtitle {
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-
-    /* Account Card */
-    .account-card {
-      background: var(--bg-card);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 6px;
-      border: 1px solid var(--border-subtle);
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-      transition: all 0.2s ease, transform 0.15s ease;
-      position: relative;
-    }
-
-    .account-card:hover {
-      border-color: var(--border-accent);
-      background: linear-gradient(145deg, #1f181a 0%, #120d0f 100%);
-    }
-
-    .account-card.dragging {
-      opacity: 0.5;
-      transform: scale(0.98);
-    }
-
-    .account-card.drag-over {
-      border-color: var(--accent-primary);
-      transform: translateY(2px);
-    }
-
-    /* Drag Handle */
-    .drag-handle {
-      position: absolute;
-      top: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 40px;
-      height: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: grab;
-      opacity: 0;
-      transition: opacity 0.2s ease;
-    }
-
-    .account-card:hover .drag-handle {
-      opacity: 1;
-    }
-
-    .drag-handle:active {
-      cursor: grabbing;
-    }
-
-    .drag-handle-dots {
-      display: flex;
-      gap: 3px;
-    }
-
-    .drag-handle-dots span {
-      width: 4px;
-      height: 4px;
-      background: var(--text-muted);
-      border-radius: 50%;
-      transition: background 0.2s ease;
-    }
-
-    .drag-handle:hover .drag-handle-dots span {
-      background: var(--accent-primary);
-    }
-
-    .account-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-    }
-
-    .account-info {
-      flex: 1;
-      min-width: 0;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .account-issuer {
-      font-size: 10px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--accent-primary);
-      background: rgba(249, 112, 104, 0.1);
-      padding: 2px 6px;
-      border-radius: 4px;
-      flex-shrink: 0;
-    }
-
-    .account-name {
-      font-size: 12px;
-      font-weight: 400;
-      color: var(--text-secondary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .account-actions {
-      display: flex;
-      gap: 4px;
-      opacity: 0;
-      transition: opacity 0.2s ease;
-    }
-
-    .account-card:hover .account-actions {
-      opacity: 1;
-    }
-
-    .account-action-btn {
-      width: 24px;
-      height: 24px;
-      border-radius: 6px;
-      border: none;
-      background: transparent;
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .account-action-btn:hover {
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-    }
-
-    .account-action-btn.delete:hover {
-      background: rgba(255, 107, 107, 0.15);
-      color: var(--accent-warning);
-    }
-
-    .account-action-btn.has-password {
-      color: var(--accent-primary);
-    }
-
-    .account-code-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .account-code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 24px;
-      font-weight: 600;
-      letter-spacing: 3px;
-      color: var(--text-primary);
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .account-code:hover {
-      color: var(--accent-primary);
-    }
-
-    .account-code.copied {
-      color: var(--accent-primary);
-    }
-
-    .account-copy-buttons {
-      display: flex;
-      gap: 4px;
-    }
-
-    .account-copy-btn {
-      font-size: 9px;
-      padding: 3px 6px;
-      border-radius: 4px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-tertiary);
-      color: var(--text-muted);
-      cursor: pointer;
-      transition: all 0.15s ease;
-      font-family: inherit;
-      display: flex;
-      align-items: center;
-      gap: 3px;
-    }
-
-    .account-copy-btn:hover {
-      border-color: var(--accent-primary);
-      color: var(--accent-primary);
-      background: rgba(249, 112, 104, 0.1);
-    }
-
-    .account-copy-btn:active {
-      transform: scale(0.95);
-    }
-
-    .account-copy-btn.has-password {
-      border-color: var(--accent-primary);
-      color: var(--accent-primary);
-    }
-
-    .account-copy-btn.has-password:hover {
-      background: rgba(249, 112, 104, 0.15);
-    }
-
-    .copy-indicator {
-      font-size: 9px;
-      color: var(--accent-primary);
-      opacity: 0;
-      transition: opacity 0.3s ease;
-      position: absolute;
-      right: 12px;
-      top: 10px;
-    }
-
-    .copy-indicator.show {
-      opacity: 1;
-    }
-
-    /* Modal */
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.8);
-      backdrop-filter: blur(8px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      opacity: 0;
-      visibility: hidden;
-      transition: all 0.3s ease;
-    }
-
-    .modal-overlay.show {
-      opacity: 1;
-      visibility: visible;
-    }
-
-    .modal {
-      width: 90%;
-      max-width: 360px;
-      background: var(--bg-secondary);
-      border-radius: 20px;
-      border: 1px solid var(--border-subtle);
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-      transform: scale(0.9) translateY(20px);
-      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-      overflow: hidden;
-    }
-
-    .modal-overlay.show .modal {
-      transform: scale(1) translateY(0);
-    }
-
-    .modal-header {
-      padding: 20px 24px;
-      border-bottom: 1px solid var(--border-subtle);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-    }
-
-    .modal-title {
-      font-size: 18px;
-      font-weight: 600;
-    }
-
-    .modal-close {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      border: none;
-      background: var(--bg-tertiary);
-      color: var(--text-secondary);
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .modal-close:hover {
-      background: var(--accent-warning);
-      color: var(--text-primary);
-    }
-
-    .modal-body {
-      padding: 24px;
-    }
-
-    .form-group {
-      margin-bottom: 18px;
-    }
-
-    .form-label {
-      display: block;
-      font-size: 12px;
-      font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-      color: var(--text-secondary);
-      margin-bottom: 8px;
-    }
-
-    .form-input {
-      width: 100%;
-      padding: 14px 16px;
-      border-radius: 10px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-      font-family: inherit;
-      font-size: 14px;
-      transition: all 0.2s ease;
-    }
-
-    .form-input:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 3px var(--accent-glow);
-    }
-
-    .form-input::placeholder {
-      color: var(--text-muted);
-    }
-
-    .form-divider {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin: 24px 0;
-      color: var(--text-muted);
-      font-size: 12px;
-    }
-
-    .form-divider::before,
-    .form-divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: var(--border-subtle);
-    }
-
-    .qr-btn {
-      width: 100%;
-      padding: 14px;
-      border-radius: 10px;
-      border: 2px dashed var(--border-subtle);
-      background: transparent;
-      color: var(--text-secondary);
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-    }
-
-    .qr-btn:hover {
-      border-color: var(--accent-primary);
-      color: var(--accent-primary);
-      background: rgba(249, 112, 104, 0.05);
-    }
-
-    .import-buttons {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .google-import {
-      border-color: rgba(66, 133, 244, 0.3);
-    }
-
-    .google-import:hover {
-      border-color: #4285f4;
-      color: #4285f4;
-      background: rgba(66, 133, 244, 0.05);
-    }
-
-    .import-instructions {
-      background: var(--bg-tertiary);
-      border-radius: 12px;
-      padding: 16px;
-      border: 1px solid var(--border-subtle);
-    }
-
-    .instruction-step {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      padding: 10px 0;
-      border-bottom: 1px solid var(--border-subtle);
-      font-size: 13px;
-      color: var(--text-secondary);
-    }
-
-    .instruction-step:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    .instruction-step:first-child {
-      padding-top: 0;
-    }
-
-    .step-number {
-      width: 24px;
-      height: 24px;
-      border-radius: 50%;
-      background: var(--accent-primary);
-      color: var(--bg-primary);
-      font-size: 12px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .migration-input {
-      resize: none;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      line-height: 1.5;
-    }
-
-    .import-preview {
-      margin-top: 16px;
-      background: var(--bg-tertiary);
-      border-radius: 12px;
-      padding: 14px;
-      border: 1px solid var(--border-accent);
-    }
-
-    .preview-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-
-    .preview-title {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--text-secondary);
-    }
-
-    .preview-count {
-      background: var(--accent-primary);
-      color: var(--bg-primary);
-      font-size: 11px;
-      font-weight: 600;
-      padding: 2px 8px;
-      border-radius: 10px;
-    }
-
-    .preview-list {
-      max-height: 150px;
-      overflow-y: auto;
-    }
-
-    .preview-item {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border-subtle);
-    }
-
-    .preview-item:last-child {
-      border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    .preview-item:first-child {
-      padding-top: 0;
-    }
-
-    .preview-icon {
-      width: 32px;
-      height: 32px;
-      border-radius: 8px;
-      background: var(--bg-secondary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--accent-primary);
-      flex-shrink: 0;
-    }
-
-    .preview-info {
-      flex: 1;
-      min-width: 0;
-    }
-
-    .preview-issuer {
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--accent-primary);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .preview-name {
-      font-size: 13px;
-      color: var(--text-primary);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    /* Password Modal */
-    .password-modal .modal {
-      max-width: 320px;
-    }
-
-    .password-display {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--bg-tertiary);
-      border-radius: 8px;
-      padding: 12px;
-      margin-top: 12px;
-    }
-
-    .password-value {
-      flex: 1;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 14px;
-      color: var(--text-primary);
-      word-break: break-all;
-    }
-
-    .password-copy-btn {
-      padding: 6px 10px;
-      border-radius: 6px;
-      border: none;
-      background: var(--accent-primary);
-      color: var(--bg-primary);
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .password-copy-btn:hover {
-      background: var(--accent-secondary);
-    }
-
-    .modal-footer {
-      padding: 16px 24px 24px;
-      display: flex;
-      gap: 12px;
-    }
-
-    .btn {
-      flex: 1;
-      padding: 14px;
-      border-radius: 10px;
-      border: none;
-      font-family: inherit;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .btn-secondary {
-      background: var(--bg-tertiary);
-      color: var(--text-secondary);
-    }
-
-    .btn-secondary:hover {
-      background: var(--bg-primary);
-      color: var(--text-primary);
-    }
-
-    .btn-primary {
-      background: var(--accent-primary);
-      color: var(--bg-primary);
-    }
-
-    .btn-primary:hover {
-      background: var(--accent-secondary);
-      box-shadow: 0 4px 20px var(--accent-glow);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%) translateY(100px);
-      background: var(--bg-secondary);
-      border: 1px solid var(--accent-primary);
-      border-radius: 10px;
-      padding: 12px 20px;
-      font-size: 13px;
-      font-weight: 500;
-      color: var(--accent-primary);
-      box-shadow: var(--shadow-glow);
-      z-index: 2000;
-      opacity: 0;
-      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
-    .toast.show {
-      opacity: 1;
-      transform: translateX(-50%) translateY(0);
-    }
-
-    /* Animations */
-    @keyframes fadeInUp {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .account-card.new-card {
-      animation: fadeInUp 0.4s ease forwards;
-    }
-
-    .account-card.new-card:nth-child(1) { animation-delay: 0.05s; }
-    .account-card.new-card:nth-child(2) { animation-delay: 0.1s; }
-    .account-card.new-card:nth-child(3) { animation-delay: 0.15s; }
-    .account-card.new-card:nth-child(4) { animation-delay: 0.2s; }
-    .account-card.new-card:nth-child(5) { animation-delay: 0.25s; }
-
-    /* Smooth code transition */
-    @keyframes codeRefresh {
-      0% { opacity: 1; }
-      50% { opacity: 0.5; }
-      100% { opacity: 1; }
-    }
-
-    .account-code.refreshing {
-      animation: codeRefresh 0.3s ease;
-    }
-
-    /* Low time warning styles */
-    .timer-container.low-time {
-      border-color: var(--accent-warning);
-      background: rgba(251, 191, 36, 0.1);
-    }
-
-    .timer-container.low-time .timer-ring .progress {
-      stroke: var(--accent-warning);
-      filter: drop-shadow(0 0 4px rgba(251, 191, 36, 0.5));
-    }
-
-    .timer-container.low-time .timer-text {
-      color: var(--accent-warning);
-    }
-
-    .account-code.low-time {
-      opacity: 0.5;
-    }
-
-    .account-next-code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 14px;
-      font-weight: 500;
-      letter-spacing: 2px;
-      color: var(--accent-primary);
-      cursor: pointer;
-      padding: 4px 8px;
-      background: rgba(249, 112, 104, 0.1);
-      border-radius: 6px;
-      transition: all 0.2s ease;
-      display: none;
-    }
-
-    .account-next-code:hover {
-      background: rgba(249, 112, 104, 0.2);
-    }
-
-    .account-next-code.show {
-      display: inline-block;
-    }
-
-    .next-label {
-      font-size: 9px;
-      color: var(--text-muted);
-      margin-right: 4px;
-      font-family: 'Outfit', sans-serif;
-      letter-spacing: 0;
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="titlebar">
-    <div class="titlebar-title">
-      <div class="titlebar-icon">2F</div>
-      <span>TOTP Authenticator</span>
+  <svg style="display: none">
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-square" viewBox="0 0 24 24"><path d="M5 5h14v14H5z"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><path d="M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2zM7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-mail" viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 7l-10 6L2 7"/></symbol>
+    <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M11 9h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01"/></symbol>
+  </svg>
+
+  <div class="forge-coalglow"></div>
+
+  <header class="titlebar">
+    <div class="brand">
+      <img src="../../assets/icon.svg" alt="">
+      <h1>Authen<em>ticator</em></h1>
     </div>
-    <div class="titlebar-controls">
-      <button class="titlebar-btn btn-minimize" onclick="window.electronAPI.windowMinimize()"></button>
-      <button class="titlebar-btn btn-maximize" onclick="window.electronAPI.windowMaximize()"></button>
-      <button class="titlebar-btn btn-close" onclick="window.electronAPI.windowClose()"></button>
+    <div class="window-controls">
+      <button class="window-btn" onclick="window.electronAPI.windowMinimize()" aria-label="Minimize"><svg class="icon"><use href="#i-minus"></use></svg></button>
+      <button class="window-btn" onclick="window.electronAPI.windowMaximize()" aria-label="Maximize"><svg class="icon"><use href="#i-square"></use></svg></button>
+      <button class="window-btn close" onclick="window.electronAPI.windowClose()" aria-label="Close"><svg class="icon"><use href="#i-x"></use></svg></button>
     </div>
+  </header>
+  <div class="forge-rule"></div>
+
+  <div class="update-banner" id="updateBanner">
+    <span id="updateBannerText"></span>
+    <button class="btn btn-sm btn-primary" id="updateBannerBtn" onclick="window.electronAPI.applyUpdate()"></button>
   </div>
 
-  <div class="container">
-    <div class="header">
-      <div class="header-top">
-        <h1>Authenticator</h1>
-        <button class="add-btn" onclick="showModal()">+</button>
-      </div>
-      <div class="timer-container">
-        <div class="timer-ring">
-          <svg width="28" height="28" viewBox="0 0 28 28">
-            <circle class="bg" cx="14" cy="14" r="11"></circle>
-            <circle class="progress" id="timerProgress" cx="14" cy="14" r="11" 
-              stroke-dasharray="69.1" stroke-dashoffset="0"></circle>
-          </svg>
-          <span class="timer-text" id="timerText">30</span>
-        </div>
-        <div class="timer-label">
-          <div class="timer-label-title">Refresh in</div>
-          <div class="timer-label-value" id="timerLabel">30s</div>
-        </div>
-      </div>
+  <div class="timer-container">
+    <div class="timer-row">
+      <span class="timer-title">New codes in</span>
+      <span class="timer-value" id="timerLabel">30s</span>
     </div>
-
-    <div class="accounts-container" id="accountsList">
-      <!-- Accounts will be rendered here -->
-    </div>
+    <div class="timer-track"><div class="timer-progress" id="timerProgress"></div></div>
   </div>
 
-  <!-- Add Account Modal -->
+  <main class="accounts-container" id="accountsList">
+    <!-- Accounts will be rendered here -->
+  </main>
+
+  <footer class="footer">
+    <button class="btn btn-sm btn-primary" onclick="showModal()"><svg class="icon"><use href="#i-plus"></use></svg> Add account</button>
+    <button class="btn btn-sm btn-icon btn-outline" onclick="showSettingsModal()" title="Backup &amp; updates" aria-label="Backup and updates"><svg class="icon"><use href="#i-sliders"></use></svg></button>
+  </footer>
+
+  <!-- Add Account -->
   <div class="modal-overlay" id="modalOverlay" onclick="hideModal(event)">
-    <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-header">
-        <h2 class="modal-title">Add Account</h2>
-        <button class="modal-close" onclick="hideModal()">×</button>
+    <div class="modal">
+      <div class="forge-rule"></div>
+      <button type="button" class="modal-close" onclick="hideModal()" aria-label="Close"><svg class="icon"><use href="#i-x"></use></svg></button>
+      <div>
+        <h2 class="modal-title">Add account</h2>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label">Service Name</label>
-          <input type="text" class="form-input" id="inputIssuer" placeholder="e.g., Google, GitHub, Discord">
+      <div class="form-fields">
+        <div>
+          <label class="form-label" for="inputIssuer">Service</label>
+          <input type="text" class="form-input" id="inputIssuer" placeholder="GitHub" autocomplete="off" spellcheck="false">
         </div>
-        <div class="form-group">
-          <label class="form-label">Account / Email</label>
-          <input type="text" class="form-input" id="inputName" placeholder="e.g., user@example.com">
+        <div>
+          <label class="form-label" for="inputName">Account / Email</label>
+          <input type="text" class="form-input" id="inputName" placeholder="user@example.com" autocomplete="off" spellcheck="false">
         </div>
-        <div class="form-group">
-          <label class="form-label">Secret Key</label>
-          <input type="text" class="form-input" id="inputSecret" placeholder="Enter your secret key">
+        <div>
+          <label class="form-label" for="inputSecret">Secret key</label>
+          <input type="text" class="form-input" id="inputSecret" placeholder="JBSW Y3DP EHPK 3PXP" autocomplete="off" spellcheck="false">
         </div>
-        <div class="form-divider">or import</div>
-        <div class="import-buttons">
-          <button class="qr-btn" id="btnClipboardQR" onclick="importFromClipboard()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path>
-            </svg>
-            QR Code from Clipboard
-          </button>
-          <button class="qr-btn google-import" onclick="showGoogleImportModal()">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"></circle>
-              <path d="M12 6v6l4 2"></path>
-            </svg>
-            Google Authenticator Export
-          </button>
-        </div>
+      </div>
+      <div class="modal-section">Or import<div class="forge-rule"></div></div>
+      <div class="button-stack">
+        <button class="btn btn-outline" id="btnClipboardQR" onclick="importFromClipboard()"><svg class="icon"><use href="#i-clipboard"></use></svg> <span>QR code from clipboard</span></button>
+        <button class="btn btn-outline" onclick="showGoogleImportModal()"><svg class="icon"><use href="#i-download"></use></svg> Google Authenticator export</button>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="hideModal()">Cancel</button>
-        <button class="btn btn-primary" id="btnSave" onclick="saveAccount()">Add Account</button>
+        <button type="button" class="btn btn-ghost" onclick="hideModal()">Cancel</button>
+        <button class="btn btn-primary" id="btnSave" onclick="saveAccount()">Add account</button>
       </div>
     </div>
   </div>
 
-  <!-- Google Import Modal -->
+  <!-- Google Import -->
   <div class="modal-overlay" id="googleModalOverlay" onclick="hideGoogleModal(event)">
-    <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-header">
-        <h2 class="modal-title">Import from Google Authenticator</h2>
-        <button class="modal-close" onclick="hideGoogleModal()">×</button>
+    <div class="modal">
+      <div class="forge-rule"></div>
+      <button type="button" class="modal-close" onclick="hideGoogleModal()" aria-label="Close"><svg class="icon"><use href="#i-x"></use></svg></button>
+      <div>
+        <h2 class="modal-title">Import from Google</h2>
       </div>
-      <div class="modal-body">
-        <div class="import-instructions">
-          <div class="instruction-step">
-            <span class="step-number">1</span>
-            <span>Open Google Authenticator app</span>
-          </div>
-          <div class="instruction-step">
-            <span class="step-number">2</span>
-            <span>Tap ⋮ menu → Transfer accounts → Export</span>
-          </div>
-          <div class="instruction-step">
-            <span class="step-number">3</span>
-            <span>Select accounts and tap "Next"</span>
-          </div>
-          <div class="instruction-step">
-            <span class="step-number">4</span>
-            <span>Scan the QR code with another device or use a QR scanner app to get the text</span>
-          </div>
+      <ol class="steps">
+        <li>Open the Google Authenticator app</li>
+        <li>Tap the menu, then Transfer accounts, then Export</li>
+        <li>Select your accounts and tap Next</li>
+        <li>Scan the QR code with a scanner app and paste its text here</li>
+      </ol>
+      <div class="form-fields">
+        <div>
+          <label class="form-label" for="inputMigration">Export link</label>
+          <textarea class="form-input" id="inputMigration" placeholder="otpauth-migration://offline?data=..." rows="3" spellcheck="false"></textarea>
         </div>
-        <div class="form-group" style="margin-top: 20px;">
-          <label class="form-label">Paste the otpauth-migration:// URI</label>
-          <textarea class="form-input migration-input" id="inputMigration" 
-            placeholder="otpauth-migration://offline?data=..." rows="4"></textarea>
+      </div>
+      <div id="importPreview" class="import-preview" style="display: none;">
+        <div class="preview-header">
+          <span>Accounts to import</span>
+          <span class="preview-count" id="previewCount">0</span>
         </div>
-        <div id="importPreview" class="import-preview" style="display: none;">
-          <div class="preview-header">
-            <span class="preview-title">Accounts to import:</span>
-            <span class="preview-count" id="previewCount">0</span>
-          </div>
-          <div class="preview-list" id="previewList"></div>
-        </div>
+        <div class="preview-list" id="previewList"></div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="hideGoogleModal()">Cancel</button>
-        <button class="btn btn-primary" id="btnImport" onclick="importGoogleAccounts()" disabled>Import Accounts</button>
+        <button type="button" class="btn btn-ghost" onclick="hideGoogleModal()">Cancel</button>
+        <button class="btn btn-primary" id="btnImport" onclick="importGoogleAccounts()" disabled>Import</button>
       </div>
     </div>
   </div>
 
-  <!-- Password Modal -->
-  <div class="modal-overlay password-modal" id="passwordModalOverlay" onclick="hidePasswordModal(event)">
-    <div class="modal" onclick="event.stopPropagation()">
-      <div class="modal-header">
+  <!-- Account Password -->
+  <div class="modal-overlay" id="passwordModalOverlay" onclick="hidePasswordModal(event)">
+    <div class="modal">
+      <div class="forge-rule"></div>
+      <button type="button" class="modal-close" onclick="hidePasswordModal()" aria-label="Close"><svg class="icon"><use href="#i-x"></use></svg></button>
+      <div>
         <h2 class="modal-title" id="passwordModalTitle">Password</h2>
-        <button class="modal-close" onclick="hidePasswordModal()">×</button>
       </div>
-      <div class="modal-body">
-        <div class="form-group">
-          <label class="form-label">Password</label>
-          <input type="text" class="form-input" id="inputPassword" placeholder="Enter password for this account">
+      <div class="form-fields">
+        <div>
+          <label class="form-label" for="inputPassword">Password</label>
+          <input type="text" class="form-input" id="inputPassword" placeholder="Enter password for this account" autocomplete="off" spellcheck="false">
         </div>
-        <div id="passwordDisplay" class="password-display" style="display: none;">
-          <span class="password-value" id="passwordValue"></span>
-          <button class="password-copy-btn" onclick="copyPassword()">Copy</button>
-        </div>
+      </div>
+      <div id="passwordDisplay" class="password-display" style="display: none;">
+        <span class="password-value" id="passwordValue"></span>
+        <button class="btn btn-sm btn-outline" onclick="copyPassword()">Copy</button>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary" onclick="hidePasswordModal()">Cancel</button>
+        <button type="button" class="btn btn-ghost" onclick="hidePasswordModal()">Cancel</button>
         <button class="btn btn-primary" onclick="savePassword()">Save</button>
       </div>
     </div>
   </div>
 
-  <!-- Toast -->
-  <div class="toast" id="toast">Copied to clipboard!</div>
+  <!-- Backup & Updates -->
+  <div class="modal-overlay" id="settingsModalOverlay" onclick="hideSettingsModal(event)">
+    <div class="modal">
+      <div class="forge-rule"></div>
+      <button type="button" class="modal-close" onclick="hideSettingsModal()" aria-label="Close"><svg class="icon"><use href="#i-x"></use></svg></button>
+      <div>
+        <h2 class="modal-title">Backup &amp; updates</h2>
+      </div>
+      <div class="modal-section">Backup<div class="forge-rule"></div></div>
+      <p class="modal-note" style="margin: 0">To move to another computer, export a backup here and import it there. It includes your accounts, saved passwords and their order.</p>
+      <div class="button-stack">
+        <button class="btn btn-outline" onclick="startExport()"><svg class="icon"><use href="#i-upload"></use></svg> Export backup</button>
+        <button class="btn btn-outline" onclick="startImport()"><svg class="icon"><use href="#i-download"></use></svg> Import backup</button>
+      </div>
+      <div class="modal-section">Updates<div class="forge-rule"></div></div>
+      <div class="version-row">
+        <div>
+          <div id="appVersion"></div>
+          <div class="version-status" id="updateStatusText"></div>
+        </div>
+        <button class="btn btn-sm btn-outline" id="updateCheckBtn" onclick="window.electronAPI.checkForUpdates()">Check now</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Backup Password -->
+  <div class="modal-overlay" id="backupModalOverlay" onclick="hideBackupModal(event)">
+    <form class="modal" onsubmit="submitBackup(event)">
+      <div class="forge-rule"></div>
+      <button type="button" class="modal-close" onclick="hideBackupModal()" aria-label="Close"><svg class="icon"><use href="#i-x"></use></svg></button>
+      <div>
+        <h2 class="modal-title" id="backupModalTitle"></h2>
+        <p class="modal-note" id="backupNote"></p>
+      </div>
+      <div class="form-fields">
+        <div>
+          <label class="form-label" for="inputBackupPassword">Backup password</label>
+          <input type="password" class="form-input" id="inputBackupPassword" autocomplete="off" spellcheck="false">
+        </div>
+        <div id="backupConfirmGroup">
+          <label class="form-label" for="inputBackupConfirm">Confirm password</label>
+          <input type="password" class="form-input" id="inputBackupConfirm" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="form-error" id="backupError"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="hideBackupModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="btnBackupSubmit"></button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Delete Confirmation -->
+  <div class="modal-overlay" id="deleteModalOverlay" onclick="hideDeleteModal(event)">
+    <div class="modal">
+      <div class="forge-rule"></div>
+      <button type="button" class="modal-close" onclick="hideDeleteModal()" aria-label="Close"><svg class="icon"><use href="#i-x"></use></svg></button>
+      <div>
+        <h2 class="modal-title" id="deleteModalTitle"></h2>
+      </div>
+      <p class="modal-note" style="margin: 0">You will lose its codes and saved password. Make sure you can still sign in without them.</p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" id="btnDeleteCancel" onclick="hideDeleteModal()">Cancel</button>
+        <button class="btn btn-destructive" onclick="deleteAccount()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status">
+    <svg class="icon"><use id="toastIcon" href="#i-check"></use></svg>
+    <span id="toastText"></span>
+  </div>
+
+  <div class="forge-overlay"></div>
 
   <script>
     // State
@@ -1174,7 +253,6 @@
     let lastRemaining = -1;
     let lastWindow = -1;
     let lastTickTime = 0;
-    const TIMER_CIRCUMFERENCE = 69.1; // 2 * PI * 11
     const SLEEP_GAP_MS = 3000;
     
     async function updateTimer() {
@@ -1197,10 +275,7 @@
       
       // Only update DOM if value changed
       if (remaining !== lastRemaining) {
-        const progress = (remaining / 30) * TIMER_CIRCUMFERENCE;
-        
-        document.getElementById('timerProgress').style.strokeDashoffset = TIMER_CIRCUMFERENCE - progress;
-        document.getElementById('timerText').textContent = remaining;
+        document.getElementById('timerProgress').style.width = `${(remaining / 30) * 100}%`;
         document.getElementById('timerLabel').textContent = `${remaining}s`;
         
         // Update low-time warning state
@@ -1281,13 +356,12 @@
       if (accounts.length === 0) {
         container.innerHTML = `
           <div class="accounts-empty">
-            <div class="empty-icon">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                <path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
-              </svg>
+            <img src="../../assets/icon.svg" alt="">
+            <div>
+              <h2>Light the <em>forge</em></h2>
+              <p>Add your first account, or import a backup from another computer.</p>
             </div>
-            <div class="empty-title">No accounts yet</div>
-            <div class="empty-subtitle">Add your first account by clicking the + button above</div>
+            <button class="btn btn-outline" onclick="startImport()"><svg class="icon"><use href="#i-download"></use></svg> Import backup</button>
           </div>
         `;
         return;
@@ -1301,51 +375,25 @@
         const isLowTime = lastRemaining !== -1 && lastRemaining <= LOW_TIME_THRESHOLD;
         return `
           <div class="account-card new-card" data-id="${account.id}" draggable="true" style="animation-delay: ${index * 0.03}s">
-            <div class="drag-handle">
-              <div class="drag-handle-dots">
-                <span></span><span></span><span></span>
-              </div>
-            </div>
-            <span class="copy-indicator" id="copy-${account.id}">Copied!</span>
+            <div class="drag-handle"><span></span><span></span><span></span><span></span></div>
             <div class="account-header">
               <div class="account-info">
                 <div class="account-issuer">${escapeHtml(account.issuer)}</div>
                 <div class="account-name">${escapeHtml(account.name)}</div>
               </div>
               <div class="account-actions">
-                <button class="account-action-btn ${hasPassword ? 'has-password' : ''}" onclick="showPasswordModal('${account.id}')" title="${hasPassword ? 'View/Edit password' : 'Add password'}">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0110 0v4"></path>
-                  </svg>
-                </button>
-                <button class="account-action-btn delete" onclick="deleteAccount('${account.id}')" title="Delete">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M3 6h18M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/>
-                  </svg>
-                </button>
+                <button class="account-action-btn ${hasPassword ? 'has-password' : ''}" onclick="showPasswordModal('${account.id}')" title="${hasPassword ? 'View/Edit password' : 'Add password'}"><svg class="icon"><use href="#i-lock"></use></svg></button>
+                <button class="account-action-btn delete" onclick="showDeleteModal('${account.id}')" title="Delete"><svg class="icon"><use href="#i-trash"></use></svg></button>
               </div>
             </div>
             <div class="account-code-row">
-              <div class="account-code${isLowTime ? ' low-time' : ''}" onclick="copyCode('${account.id}', this)">${formattedCode}</div>
-              <span class="account-next-code${isLowTime ? ' show' : ''}" onclick="copyNextCode('${account.id}', this)" title="Next code (use this one!)">
-                <span class="next-label">NEXT:</span><span class="next-code-value">${formattedNext}</span>
-              </span>
+              <button class="account-code${isLowTime ? ' low-time' : ''}" onclick="copyCode('${account.id}', this)" title="Copy code">${formattedCode}</button>
+              <button class="account-next-code${isLowTime ? ' show' : ''}" onclick="copyNextCode('${account.id}')" title="Copy the next code">
+                <span class="next-label">Next</span><span class="next-code-value">${formattedNext}</span>
+              </button>
               <div class="account-copy-buttons">
-                <button class="account-copy-btn" onclick="copyName('${account.id}')" title="Copy email">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
-                    <polyline points="22,6 12,13 2,6"></polyline>
-                  </svg>
-                  Email
-                </button>
-                ${hasPassword ? `<button class="account-copy-btn has-password" onclick="copyAccountPassword('${account.id}')" title="Copy password">
-                  <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="3" y="11" width="18" height="11" rx="2"></rect>
-                    <path d="M7 11V7a5 5 0 0110 0v4"></path>
-                  </svg>
-                  PW
-                </button>` : ''}
+                <button class="account-copy-btn" onclick="copyName('${account.id}')" title="Copy email"><svg class="icon"><use href="#i-mail"></use></svg><span>Email</span></button>
+                ${hasPassword ? `<button class="account-copy-btn" onclick="copyAccountPassword('${account.id}')" title="Copy password"><svg class="icon"><use href="#i-lock"></use></svg><span>PW</span></button>` : ''}
               </div>
             </div>
           </div>
@@ -1439,27 +487,20 @@
       if (codeData && codeData.current) {
         navigator.clipboard.writeText(codeData.current);
         element.classList.add('copied');
-        document.getElementById(`copy-${id}`).classList.add('show');
         showToast('Code copied!');
         
         setTimeout(() => {
           element.classList.remove('copied');
-          document.getElementById(`copy-${id}`).classList.remove('show');
         }, 1500);
       }
     }
 
     // Copy next code to clipboard (for when time is running low)
-    function copyNextCode(id, element) {
+    function copyNextCode(id) {
       const codeData = codes[id];
       if (codeData && codeData.next) {
         navigator.clipboard.writeText(codeData.next);
-        document.getElementById(`copy-${id}`).classList.add('show');
         showToast('Next code copied!');
-        
-        setTimeout(() => {
-          document.getElementById(`copy-${id}`).classList.remove('show');
-        }, 1500);
       }
     }
 
@@ -1468,11 +509,7 @@
       const account = accounts.find(a => a.id === id);
       if (account) {
         navigator.clipboard.writeText(account.name);
-        document.getElementById(`copy-${id}`).classList.add('show');
         showToast('Email copied!');
-        setTimeout(() => {
-          document.getElementById(`copy-${id}`).classList.remove('show');
-        }, 1500);
       }
     }
 
@@ -1481,11 +518,7 @@
       const account = accounts.find(a => a.id === id);
       if (account && account.password) {
         navigator.clipboard.writeText(account.password);
-        document.getElementById(`copy-${id}`).classList.add('show');
         showToast('Password copied!');
-        setTimeout(() => {
-          document.getElementById(`copy-${id}`).classList.remove('show');
-        }, 1500);
       }
     }
 
@@ -1497,7 +530,7 @@
       const account = accounts.find(a => a.id === id);
       if (!account) return;
 
-      document.getElementById('passwordModalTitle').textContent = `${account.issuer} Password`;
+      document.getElementById('passwordModalTitle').textContent = `${account.issuer} password`;
       document.getElementById('inputPassword').value = account.password || '';
       
       if (account.password) {
@@ -1543,14 +576,32 @@
     }
 
     // Delete account
-    async function deleteAccount(id) {
-      if (confirm('Are you sure you want to delete this account?')) {
-        await window.electronAPI.deleteAccount(id);
-        accounts = accounts.filter(a => a.id !== id);
-        delete codes[id];
-        renderAccounts();
-        showToast('Account deleted');
-      }
+    let deletingAccountId = null;
+
+    function showDeleteModal(id) {
+      const account = accounts.find(a => a.id === id);
+      if (!account) return;
+      deletingAccountId = id;
+      document.getElementById('deleteModalTitle').textContent = `Delete ${account.issuer}?`;
+      document.getElementById('deleteModalOverlay').classList.add('show');
+      document.getElementById('btnDeleteCancel').focus();
+    }
+
+    function hideDeleteModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('deleteModalOverlay').classList.remove('show');
+      deletingAccountId = null;
+    }
+
+    async function deleteAccount() {
+      const id = deletingAccountId;
+      if (!id) return;
+      hideDeleteModal();
+      await window.electronAPI.deleteAccount(id);
+      accounts = accounts.filter(a => a.id !== id);
+      delete codes[id];
+      renderAccounts();
+      showToast('Account deleted');
     }
 
     // Modal
@@ -1578,7 +629,7 @@
       const secret = document.getElementById('inputSecret').value.trim().replace(/\s/g, '').toUpperCase();
 
       if (!issuer || !name || !secret) {
-        showToast('Please fill in all fields');
+        showToast('Please fill in all fields', 'error');
         return;
       }
 
@@ -1590,16 +641,14 @@
         hideModal();
         showToast('Account added successfully!');
       } catch (error) {
-        showToast('Invalid secret key');
+        showToast('Invalid secret key', 'error');
       }
     }
 
     // QR from Clipboard
     async function importFromClipboard() {
       const btn = document.getElementById('btnClipboardQR');
-      const origText = btn.innerHTML;
       btn.disabled = true;
-      btn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"></path></svg> Reading...`;
 
       try {
         const result = await window.electronAPI.readQRFromClipboard();
@@ -1609,13 +658,12 @@
           document.getElementById('inputSecret').value = result.secret || '';
           showToast('QR code imported from clipboard!');
         } else {
-          showToast('No QR code found in clipboard');
+          showToast('No QR code found in clipboard', 'error');
         }
       } catch (error) {
-        showToast('Failed to read QR code from clipboard');
+        showToast('Failed to read QR code from clipboard', 'error');
       } finally {
         btn.disabled = false;
-        btn.innerHTML = origText;
       }
     }
 
@@ -1663,11 +711,8 @@
           document.getElementById('previewCount').textContent = parsed.length;
           document.getElementById('previewList').innerHTML = parsed.map(acc => `
             <div class="preview-item">
-              <div class="preview-icon">${escapeHtml(acc.issuer.charAt(0).toUpperCase())}</div>
-              <div class="preview-info">
-                <div class="preview-issuer">${escapeHtml(acc.issuer)}</div>
-                <div class="preview-name">${escapeHtml(acc.name)}</div>
-              </div>
+              <div class="preview-issuer">${escapeHtml(acc.issuer)}</div>
+              <div class="preview-name">${escapeHtml(acc.name)}</div>
             </div>
           `).join('');
           preview.style.display = 'block';
@@ -1686,7 +731,7 @@
 
     async function importGoogleAccounts() {
       if (pendingImportAccounts.length === 0) {
-        showToast('No accounts to import');
+        showToast('No accounts to import', 'error');
         return;
       }
 
@@ -1703,16 +748,144 @@
         hideGoogleModal();
         showToast(`Successfully imported ${imported.length} account${imported.length > 1 ? 's' : ''}!`);
       } catch (error) {
-        showToast('Failed to import accounts');
+        showToast('Failed to import accounts', 'error');
       }
     }
 
+    // Backup & updates
+    function showSettingsModal() {
+      document.getElementById('settingsModalOverlay').classList.add('show');
+    }
+
+    function hideSettingsModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('settingsModalOverlay').classList.remove('show');
+    }
+
+    const MIN_BACKUP_PASSWORD_LENGTH = 8;
+    let backupMode = 'export';
+
+    function showBackupModal(mode, note) {
+      backupMode = mode;
+      const isExport = mode === 'export';
+      hideSettingsModal();
+      document.getElementById('backupModalTitle').textContent = isExport ? 'Export backup' : 'Import backup';
+      document.getElementById('backupNote').textContent = note;
+      document.getElementById('backupConfirmGroup').style.display = isExport ? 'block' : 'none';
+      document.getElementById('btnBackupSubmit').textContent = isExport ? 'Export' : 'Import';
+      document.getElementById('backupError').textContent = '';
+      document.getElementById('backupModalOverlay').classList.add('show');
+      document.getElementById('inputBackupPassword').focus();
+    }
+
+    function hideBackupModal(event) {
+      if (event && event.target !== event.currentTarget) return;
+      document.getElementById('backupModalOverlay').classList.remove('show');
+      document.getElementById('inputBackupPassword').value = '';
+      document.getElementById('inputBackupConfirm').value = '';
+    }
+
+    function startExport() {
+      if (accounts.length === 0) {
+        showToast('No accounts to export', 'error');
+        return;
+      }
+      showBackupModal('export', "The backup is encrypted with this password. It can't be recovered, so don't lose it.");
+    }
+
+    async function startImport() {
+      try {
+        const selected = await window.electronAPI.selectBackup();
+        if (!selected) return;
+        if (!selected.valid) {
+          showToast('Not a valid backup file', 'error');
+          return;
+        }
+        showBackupModal('import', `Enter the password for ${selected.fileName}. Accounts you already have are skipped.`);
+      } catch (error) {
+        showToast('Failed to read backup file', 'error');
+      }
+    }
+
+    async function submitBackup(event) {
+      event.preventDefault();
+      const password = document.getElementById('inputBackupPassword').value;
+      const errorEl = document.getElementById('backupError');
+      const submitBtn = document.getElementById('btnBackupSubmit');
+      errorEl.textContent = '';
+
+      if (backupMode === 'export') {
+        if (password.length < MIN_BACKUP_PASSWORD_LENGTH) {
+          errorEl.textContent = `Use at least ${MIN_BACKUP_PASSWORD_LENGTH} characters`;
+          return;
+        }
+        if (password !== document.getElementById('inputBackupConfirm').value) {
+          errorEl.textContent = "Passwords don't match";
+          return;
+        }
+      }
+
+      submitBtn.disabled = true;
+      try {
+        if (backupMode === 'export') {
+          const result = await window.electronAPI.exportBackup(password);
+          if (!result) return; // save dialog was cancelled
+          hideBackupModal();
+          showToast(`Exported ${result.count} account${result.count === 1 ? '' : 's'}`);
+        } else {
+          const result = await window.electronAPI.importBackup(password);
+          if (!result) {
+            errorEl.textContent = 'Wrong password, or the file is damaged';
+            return;
+          }
+          accounts = result.accounts;
+          await updateCodes();
+          renderAccounts();
+          hideBackupModal();
+          showToast(`Imported ${result.imported}, skipped ${result.skipped} already here`);
+        }
+      } catch (error) {
+        errorEl.textContent = backupMode === 'export' ? 'Failed to save the backup' : 'Failed to import the backup';
+      } finally {
+        submitBtn.disabled = false;
+      }
+    }
+
+    function renderUpdateStatus({ state, appVersion, newVersion }) {
+      const statusText = {
+        idle: '',
+        checking: 'Checking for updates...',
+        downloading: `Downloading version ${newVersion}...`,
+        ready: `Version ${newVersion} is ready to install`,
+        available: `Version ${newVersion} is available`,
+        current: "You're up to date",
+        error: "Couldn't check for updates",
+        disabled: 'Updates are off in development'
+      };
+      document.getElementById('appVersion').textContent = `Version ${appVersion}`;
+      document.getElementById('updateStatusText').textContent = statusText[state];
+      document.getElementById('updateCheckBtn').disabled = !['idle', 'available', 'current', 'error'].includes(state);
+
+      document.getElementById('updateBanner').classList.toggle('show', state === 'ready' || state === 'available');
+      document.getElementById('updateBannerText').textContent = statusText[state];
+      document.getElementById('updateBannerBtn').textContent = state === 'ready' ? 'Restart' : 'Download';
+    }
+
+    window.electronAPI.onUpdateStatus(renderUpdateStatus);
+    window.electronAPI.getUpdateStatus().then(renderUpdateStatus);
+
     // Toast
-    function showToast(message) {
+    let toastTimer = null;
+
+    function showToast(message, tone = 'ok') {
       const toast = document.getElementById('toast');
-      toast.textContent = message;
+      const isError = tone === 'error';
+      document.getElementById('toastText').textContent = message;
+      document.getElementById('toastIcon').setAttribute('href', isError ? '#i-alert' : '#i-check');
+      toast.classList.toggle('error', isError);
       toast.classList.add('show');
-      setTimeout(() => toast.classList.remove('show'), 2500);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
     }
 
     // Utility
@@ -1728,6 +901,9 @@
         hideModal();
         hideGoogleModal();
         hidePasswordModal();
+        hideSettingsModal();
+        hideBackupModal();
+        hideDeleteModal();
       }
       if (e.key === 'Enter') {
         if (document.getElementById('modalOverlay').classList.contains('show')) {

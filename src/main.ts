@@ -2,36 +2,10 @@ import { app, BrowserWindow, ipcMain, dialog, nativeTheme, clipboard } from 'ele
 import * as path from 'path';
 import * as fs from 'fs';
 import * as crypto from 'crypto';
-import Store from 'electron-store';
-import { authenticator, totp } from 'otplib';
-
-interface TOTPAccount {
-  id: string;
-  name: string;
-  issuer: string;
-  secret: string;
-  password?: string;
-  createdAt: number;
-}
-
-interface WindowBounds {
-  width: number;
-  height: number;
-  x?: number;
-  y?: number;
-}
-
-interface StoreSchema {
-  accounts: TOTPAccount[];
-  windowBounds?: WindowBounds;
-}
-
-const store = new Store<StoreSchema>({
-  defaults: {
-    accounts: []
-  },
-  encryptionKey: 'totp-secure-key-2024'
-});
+import { authenticator } from 'otplib';
+import { loadAccounts, mergeAccounts, openAccounts, saveAccounts, store, TOTPAccount } from './accounts';
+import { BackupFile, decryptBackup, encryptBackup, parseBackupFile } from './backup';
+import { setupUpdater } from './updater';
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -47,7 +21,7 @@ function createWindow(): void {
     minHeight: 500,
     frame: false,
     transparent: false,
-    backgroundColor: '#0a0709',
+    backgroundColor: '#070504',
     titleBarStyle: 'hidden',
     titleBarOverlay: false,
     webPreferences: {
@@ -77,41 +51,41 @@ function createWindow(): void {
 
 // IPC Handlers
 ipcMain.handle('get-accounts', (): TOTPAccount[] => {
-  return store.get('accounts');
+  return loadAccounts();
 });
 
 ipcMain.handle('add-account', (_event, account: Omit<TOTPAccount, 'id' | 'createdAt'>): TOTPAccount => {
-  const accounts = store.get('accounts');
+  const accounts = loadAccounts();
   const newAccount: TOTPAccount = {
     ...account,
     id: crypto.randomUUID(),
     createdAt: Date.now()
   };
   accounts.push(newAccount);
-  store.set('accounts', accounts);
+  saveAccounts(accounts);
   return newAccount;
 });
 
 ipcMain.handle('delete-account', (_event, id: string): boolean => {
-  const accounts = store.get('accounts');
+  const accounts = loadAccounts();
   const filtered = accounts.filter(acc => acc.id !== id);
-  store.set('accounts', filtered);
+  saveAccounts(filtered);
   return true;
 });
 
 ipcMain.handle('update-account-password', (_event, id: string, password: string): boolean => {
-  const accounts = store.get('accounts');
+  const accounts = loadAccounts();
   const account = accounts.find(acc => acc.id === id);
   if (account) {
     account.password = password;
-    store.set('accounts', accounts);
+    saveAccounts(accounts);
     return true;
   }
   return false;
 });
 
 ipcMain.handle('reorder-accounts', (_event, orderedIds: string[]): boolean => {
-  const accounts = store.get('accounts');
+  const accounts = loadAccounts();
   const reordered: TOTPAccount[] = [];
   
   for (const id of orderedIds) {
@@ -128,7 +102,7 @@ ipcMain.handle('reorder-accounts', (_event, orderedIds: string[]): boolean => {
     }
   }
   
-  store.set('accounts', reordered);
+  saveAccounts(reordered);
   return true;
 });
 
@@ -143,8 +117,8 @@ ipcMain.handle('generate-totp', (_event, secret: string): { current: string; nex
     const currentWindow = Math.floor(now / step);
     const nextWindowStart = (currentWindow + 1) * step * 1000; // ms timestamp for start of next window
     
-    // Create a custom totp instance for the next window
-    const nextTotp = totp.clone();
+    // Must be an authenticator clone: otplib's totp doesn't base32-decode the secret
+    const nextTotp = authenticator.clone();
     nextTotp.options = { epoch: nextWindowStart };
     const next = nextTotp.generate(secret);
     
@@ -376,7 +350,7 @@ function base32Encode(buffer: Buffer): string {
 }
 
 ipcMain.handle('import-accounts-batch', async (_event, accounts: { name: string; issuer: string; secret: string }[]): Promise<TOTPAccount[]> => {
-  const existingAccounts = store.get('accounts');
+  const existingAccounts = loadAccounts();
   const newAccounts: TOTPAccount[] = [];
   
   for (const account of accounts) {
@@ -389,8 +363,56 @@ ipcMain.handle('import-accounts-batch', async (_event, accounts: { name: string;
     newAccounts.push(newAccount);
   }
   
-  store.set('accounts', existingAccounts);
+  saveAccounts(existingAccounts);
   return newAccounts;
+});
+
+// Encrypted backup, for moving accounts to another computer
+const BACKUP_FILTERS = [{ name: 'TOTP Backup', extensions: ['totpbackup'] }];
+
+ipcMain.handle('export-backup', async (_event, passphrase: string): Promise<{ count: number } | null> => {
+  const accounts = loadAccounts();
+  const date = new Date().toLocaleDateString('sv'); // YYYY-MM-DD in local time
+  const result = await dialog.showSaveDialog(mainWindow!, {
+    defaultPath: path.join(app.getPath('documents'), `totp-${date}.totpbackup`),
+    filters: BACKUP_FILTERS
+  });
+  if (result.canceled || !result.filePath) return null;
+
+  const backup = await encryptBackup(accounts.map(({ id, ...account }) => account), passphrase);
+  await fs.promises.writeFile(result.filePath, JSON.stringify(backup, null, 2), 'utf8');
+  return { count: accounts.length };
+});
+
+let selectedBackup: BackupFile | null = null;
+
+ipcMain.handle('select-backup', async (): Promise<{ fileName: string; valid: boolean } | null> => {
+  const result = await dialog.showOpenDialog(mainWindow!, {
+    properties: ['openFile'],
+    filters: BACKUP_FILTERS
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+
+  selectedBackup = parseBackupFile(await fs.promises.readFile(result.filePaths[0], 'utf8'));
+  return { fileName: path.basename(result.filePaths[0]), valid: selectedBackup !== null };
+});
+
+// Returns null if the password is wrong (or the file is damaged)
+ipcMain.handle('import-backup', async (_event, passphrase: string): Promise<{ accounts: TOTPAccount[]; imported: number; skipped: number } | null> => {
+  if (!selectedBackup) return null;
+
+  let incoming;
+  try {
+    incoming = await decryptBackup(selectedBackup, passphrase);
+  } catch {
+    return null;
+  }
+
+  const accounts = loadAccounts();
+  const imported = mergeAccounts(accounts, incoming);
+  saveAccounts(accounts);
+  selectedBackup = null;
+  return { accounts, imported, skipped: incoming.length - imported };
 });
 
 // Window controls
@@ -404,7 +426,14 @@ ipcMain.on('window-maximize', () => {
 });
 ipcMain.on('window-close', () => mainWindow?.close());
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  if (!openAccounts()) {
+    app.quit();
+    return;
+  }
+  createWindow();
+  setupUpdater();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
